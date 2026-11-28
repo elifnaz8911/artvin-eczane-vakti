@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EczaneVakti — Canlı Eczane Saatleri ve Ürün Stok Rehberi</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Üst Bilgi Çubuğu -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none">
+            <rect width="36" height="36" rx="10" fill="currentColor" opacity="0.12" />
+            <path d="M15 9h6v6h6v6h-6v6h-6v-6H9v-6h6V9z" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <span class="brand-title">EczaneVakti</span>
+          <span class="brand-sub">Açık & Nöbetçi Eczane • Anlık Ürün Stoku</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <!-- Canlı / Simüle Saat Kontrolü -->
+        <div class="time-widget" id="timeWidget">
+          <div class="time-display">
+            <span class="pulse-dot" id="liveDot"></span>
+            <div>
+              <div class="time-main" id="currentTimeLabel">--:--</div>
+              <div class="time-day" id="currentDayLabel">Yükleniyor...</div>
+            </div>
+          </div>
+          <button class="btn-chip" id="toggleSimulatorBtn" type="button" title="Farklı gün ve saatlerde açık/kapalı durumunu test et">
+            Saat Testi
+          </button>
+        </div>
+
+        <button class="btn btn-outline" id="openAdminBtn" type="button">
+          <span class="icon-inline">⚙️</span> Eczacı Paneli
+        </button>
+      </div>
+    </div>
+
+    <!-- Açılır Saat Simülatörü Çubuğu -->
+    <div class="simulator-bar hidden" id="simulatorBar">
+      <div class="container simulator-inner">
+        <div class="sim-info">
+          <strong>Zaman Simülatörü:</strong> Hafta içi, hafta sonu veya gece nöbeti saatlerinde eczanelerin nasıl açılıp kapandığını anında test edin.
+        </div>
+        <div class="sim-inputs">
+          <label>
+            Gün:
+            <select id="simDaySelect">
+              <option value="1">Pazartesi</option>
+              <option value="2">Salı</option>
+              <option value="3">Çarşamba</option>
+              <option value="4">Perşembe</option>
+              <option value="5">Cuma</option>
+              <option value="6">Cumartesi</option>
+              <option value="0">Pazar</option>
+            </select>
+          </label>
+          <label>
+            Saat:
+            <input type="time" id="simTimeInput" value="14:30" />
+          </label>
+          <div class="sim-presets">
+            <button type="button" class="preset-btn" data-day="3" data-time="10:30">Hafta İçi Sabah</button>
+            <button type="button" class="preset-btn" data-day="5" data-time="18:40">Kapanışa Yakın</button>
+            <button type="button" class="preset-btn" data-day="0" data-time="23:15">Pazar Gece Nöbeti</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="resetLiveTimeBtn">Gerçek Saate Dön</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Hero / Özet Durum Kartları -->
+    <section class="hero-panel">
+      <div class="hero-copy">
+        <span class="eyebrow">Artvin Merkez & İlçeleri Eczane Ağı</span>
+        <h1>Açık eczaneleri ve aradığınız ürünlerin stok durumunu anında görün.</h1>
+        <p>
+          Hangi eczanenin saat kaçta açılıp kapandığını, bugün hangilerinin <strong>24 saat nöbetçi</strong> olduğunu ve aradığınız ilacın ya da medikal ürünün hangi şubede bulunduğunu tek ekrandan kontrol edin.
+        </p>
+
+        <!-- Ana Mod Seçici -->
+        <div class="mode-tabs" role="tablist">
+          <button class="mode-tab active" data-mode="pharmacies" type="button" role="tab" aria-selected="true">
+            🏥 Eczaneler & Çalışma Saatleri
+          </button>
+          <button class="mode-tab" data-mode="products" type="button" role="tab" aria-selected="false">
+            💊 Ürün Stok Sorgula
+          </button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="summaryStats">
+        <div class="stat-card stat-open">
+          <span class="stat-label">Şu An Açık</span>
+          <strong class="stat-value" id="statOpenCount">0</strong>
+          <span class="stat-note">Normal mesai + nöbetçi</span>
+        </div>
+        <div class="stat-card stat-duty">
+          <span class="stat-label">Nöbetçi Eczane</span>
+          <strong class="stat-value" id="statDutyCount">0</strong>
+          <span class="stat-note">Ertesi gün 08:30'a kadar</span>
+        </div>
+        <div class="stat-card stat-closed">
+          <span class="stat-label">Kapalı Eczane</span>
+          <strong class="stat-value" id="statClosedCount">0</strong>
+          <span class="stat-note">Açılış saatleri gösterilir</span>
+        </div>
+        <div class="stat-card stat-products">
+          <span class="stat-label">Takip Edilen Ürün</span>
+          <strong class="stat-value" id="statProductCount">0</strong>
+          <span class="stat-note">Anlık stok durumuyla</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- MOD 1: ECZANELER VE ÇALIŞMA SAATLERİ -->
+    <section id="pharmaciesSection" class="workspace-section">
+      <!-- Filtre Çubuğu -->
+      <div class="filter-bar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input
+            type="search"
+            id="pharmacySearchInput"
+            placeholder="Eczane adı, ilçe veya ürün ara (ör. Hopa, Çarşı, Parol)..."
+          />
+        </div>
+
+        <select id="districtFilter" aria-label="İlçe Filtrele">
+          <option value="all">Tüm İlçeler</option>
+        </select>
+
+        <div class="status-pills" id="pharmacyStatusFilter">
+          <button type="button" class="pill active" data-status="all">Tümü</button>
+          <button type="button" class="pill" data-status="open">Şu An Açık</button>
+          <button type="button" class="pill" data-status="duty">Nöbetçi</button>
+          <button type="button" class="pill" data-status="closed">Kapalı</button>
+        </div>
+      </div>
+
+      <div class="pharmacy-layout">
+        <!-- Eczane Kartları Listesi -->
+        <div class="pharmacy-grid" id="pharmacyGrid"></div>
+
+        <!-- Etkileşimli Bölge Haritası & Hızlı Özet -->
+        <aside class="map-sidebar">
+          <div class="card map-card">
+            <div class="card-header">
+              <h2>Bölge Durum Haritası</h2>
+              <span class="map-legend-inline">
+                <i class="dot dot-open"></i> Açık
+                <i class="dot dot-duty"></i> Nöbetçi
+                <i class="dot dot-closed"></i> Kapalı
+              </span>
+            </div>
+            <div class="interactive-map" id="interactiveMap" aria-label="Eczane konum haritası">
+              <!-- SVG arka plan yolları, Karadeniz kıyısı ve Çoruh Nehri -->
+              <svg class="map-bg" viewBox="0 0 100 100" preserveAspectRatio="none">
+                <path d="M 0 0 L 34 0 C 26 16, 12 28, 0 42 Z" fill="#dbeafe" />
+                <path d="M 48 100 C 52 72, 46 48, 38 0" fill="none" stroke="#bfdbfe" stroke-width="4" stroke-linecap="round" />
+                <line x1="0" y1="30" x2="100" y2="35" stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="2,2" />
+                <line x1="0" y1="65" x2="100" y2="60" stroke="#e2e8f0" stroke-width="0.8" />
+                <line x1="25" y1="0" x2="30" y2="100" stroke="#e2e8f0" stroke-width="0.7" />
+                <line x1="70" y1="0" x2="75" y2="100" stroke="#e2e8f0" stroke-width="0.7" />
+                <text x="4" y="10" font-size="3.2" fill="#3b82f6" font-weight="700">KARADENİZ</text>
+                <text x="48" y="84" font-size="3.1" fill="#60a5fa" transform="rotate(-78 48 84)" font-weight="600">ÇORUH NEHRİ</text>
+                <text x="64" y="12" font-size="3.2" fill="#94a3b8" font-weight="600">ARTVİN İLİ</text>
+              </svg>
+              <div id="mapPinsLayer"></div>
+            </div>
+            <p class="map-hint">Haritadaki bir eczane işaretine tıklayarak çalışma saatlerini ve stok listesini açabilirsiniz.</p>
+          </div>
+
+          <div class="card info-card">
+            <h3>Nöbetçi Eczane Kuralı</h3>
+            <p>
+              Nöbetçi eczaneler, nöbet tuttukları günün mesai bitiminden <strong>ertesi sabah saat 08:30'a kadar</strong> kesintisiz hizmet verir.
+            </p>
+            <div class="disclaimer-box">
+              <strong>Bilgilendirme:</strong> Reçeteli ibareli ilaçlar yalnızca geçerli hekim reçetesi ile eczaneden teslim alınabilir.
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- MOD 2: ÜRÜN STOK SORGULA -->
+    <section id="productsSection" class="workspace-section hidden">
+      <div class="filter-bar">
+        <div class="search-box">
+          <span class="search-icon">💊</span>
+          <input
+            type="search"
+            id="productSearchInput"
+            placeholder="İlaç, vitamin, dermokozmetik veya medikal ürün adı yazın..."
+          />
+        </div>
+
+        <select id="categoryFilter" aria-label="Kategori Filtrele">
+          <option value="all">Tüm Kategoriler</option>
+        </select>
+
+        <label class="checkbox-pill">
+          <input type="checkbox" id="onlyInStockOpenCheck" />
+          <span>Sadece şu an açık eczanelerde stoğu olanlar</span>
+        </label>
+      </div>
+
+      <div class="products-layout">
+        <!-- Ürün Listesi -->
+        <div class="product-catalog" id="productCatalog"></div>
+
+        <!-- Seçili Ürünün Eczane Stok Karşılaştırması -->
+        <aside class="product-availability-panel card" id="productAvailabilityPanel">
+          <div class="empty-selection">
+            <span class="empty-icon">📦</span>
+            <h3>Bir ürün seçin</h3>
+            <p>Soldaki listeden herhangi bir ürüne tıklayarak hangi eczanelerde mevcut olduğunu, adet bilgisini ve o eczanenin şu an açık olup olmadığını görün.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- Eczane Detay Modal / Drawer -->
+  <div class="modal-backdrop hidden" id="pharmacyModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalPharmacyTitle">
+    <div class="modal-sheet">
+      <button class="modal-close" id="closePharmacyModal" type="button" aria-label="Kapat">✕</button>
+      <div id="pharmacyModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Eczacı Stok & Durum Yönetim Paneli Modal -->
+  <div class="modal-backdrop hidden" id="adminModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+    <div class="modal-sheet modal-sheet-sm">
+      <button class="modal-close" id="closeAdminModal" type="button" aria-label="Kapat">✕</button>
+      <div class="admin-header">
+        <h2 id="adminModalTitle">Eczacı Stok & Nöbet Yönetimi</h2>
+        <p>Bir eczane seçip ürün stok adetlerini veya bugünkü nöbet durumunu güncelleyebilirsiniz. Değişiklikler tarayıcınızda anında kaydedilir.</p>
+      </div>
+      <div class="admin-controls">
+        <label class="admin-field">
+          <span>Eczane Seçin</span>
+          <select id="adminPharmacySelect"></select>
+        </label>
+        <div class="admin-duty-toggle" id="adminDutyBox"></div>
+      </div>
+      <div class="admin-product-list" id="adminProductList"></div>
+      <div class="admin-footer">
+        <button type="button" class="btn btn-outline" id="resetDemoDataBtn">Varsayılan Verilere Sıfırla</button>
+        <button type="button" class="btn btn-primary" id="doneAdminBtn">Kaydet ve Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span><strong>EczaneVakti</strong> — Eczane Çalışma Saatleri & Ürün Stok Portalı</span>
+      <span>Acil sağlık durumlarında <strong>112 Acil</strong>'i arayınız.</span>
+    </div>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
